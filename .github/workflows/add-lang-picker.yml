@@ -1,0 +1,53 @@
+name: Add language picker includes once
+on:
+  push:
+    branches: [language-picker]
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Insert the language picker script on every page and remove this workflow
+        run: |
+          python3 << 'PY'
+          from pathlib import Path
+          root = Path('01-pages')
+          needle = '  <link rel="stylesheet" href="legacy.css">\n</head>'
+          insert = '  <link rel="stylesheet" href="legacy.css">\n  <script src="lang-picker.js" defer></script>\n</head>'
+          changed = []
+          already = []
+          missing = []
+          for p in sorted(root.glob('*.html')):
+              text = p.read_text(encoding='utf-8')
+              if 'src="lang-picker.js"' in text:
+                  already.append(p.name)
+                  continue
+              if needle not in text:
+                  missing.append(p.name)
+                  continue
+              if text.count(needle) != 1:
+                  missing.append(p.name + ' (count=%s)' % text.count(needle))
+                  continue
+              p.write_text(text.replace(needle, insert, 1), encoding='utf-8')
+              changed.append(p.name)
+          print('changed', len(changed))
+          print('already', len(already))
+          if missing:
+              raise SystemExit('unexpected markup: ' + ', '.join(missing))
+          wf = Path('.github/workflows/add-lang-picker.yml')
+          if wf.exists():
+              wf.unlink()
+              print('removed patch workflow')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "Include the language picker on all site pages"
+          git push
