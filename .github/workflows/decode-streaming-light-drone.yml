@@ -1,0 +1,49 @@
+name: Decode streaming-light-drone once
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  decode:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decode streaming-light-drone, remove payload and this workflow
+        run: |
+          python3 << 'PY'
+          import base64, pathlib, sys
+          payload = pathlib.Path('.github/payloads/streaming-light-drone.jpg.b64')
+          dest = pathlib.Path('01-pages/images/streaming-light-drone.jpg')
+          if not payload.exists():
+              print('no streaming-light-drone payload')
+              sys.exit(0)
+          data = base64.b64decode(payload.read_text())
+          if data[:3] != b'\xff\xd8\xff':
+              raise SystemExit('not a jpeg after decode: streaming-light-drone.jpg.b64')
+          dest.parent.mkdir(parents=True, exist_ok=True)
+          dest.write_bytes(data)
+          payload.unlink()
+          print(f'wrote {dest} {len(data)} bytes')
+          payloads_dir = pathlib.Path('.github/payloads')
+          if payloads_dir.exists() and not any(payloads_dir.iterdir()):
+              payloads_dir.rmdir()
+              print('removed empty payloads directory')
+          wf = pathlib.Path('.github/workflows/decode-streaming-light-drone.yml')
+          if wf.exists():
+              wf.unlink()
+              print('removed decode workflow')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "Decode streaming-light-drone to JPEG"
+          git pull --rebase origin main
+          git push
