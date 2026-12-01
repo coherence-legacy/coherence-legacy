@@ -26,5 +26,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: 01-pages
+      # deploy-pages can miss a just-uploaded artifact (actions/deploy-pages#451)
+      - run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v4
