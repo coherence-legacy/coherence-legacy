@@ -1,0 +1,44 @@
+name: Decode acupressure once
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  decode:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decode acupressure image, remove payload and this workflow
+        run: |
+          python3 << 'PY'
+          import base64, hashlib, pathlib, sys
+          p = pathlib.Path('01-pages/images/acupressure-meridians.jpg.b64')
+          if not p.exists():
+              print('no acupressure b64 file')
+              sys.exit(0)
+          dest = p.with_suffix('')
+          data = base64.b64decode(p.read_text())
+          if data[:3] != b'\xff\xd8\xff':
+              raise SystemExit(f'not a jpeg after decode: {p}')
+          dest.write_bytes(data)
+          p.unlink()
+          print(f'wrote {dest} {len(data)} bytes md5 {hashlib.md5(data).hexdigest()}')
+          wf = pathlib.Path('.github/workflows/decode-acupressure.yml')
+          if wf.exists():
+              wf.unlink()
+              print('removed decode workflow')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "Decode acupressure meridians image to JPEG"
+          git pull --rebase origin main
+          git push
