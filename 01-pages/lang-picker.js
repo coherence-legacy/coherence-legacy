@@ -1,5 +1,5 @@
 /* Language picker for Coherence Legacy.
-   Offers english, español and português. A custom control styled to
+   Offers english, español, português and français. A custom control styled to
    the site drives Google's website translator and hides its banner.
    The original English text of the pages is never rewritten. */
 (function () {
@@ -8,7 +8,8 @@
   var LANGS = [
     { code: 'en', label: 'english' },
     { code: 'es', label: 'español' },
-    { code: 'pt', label: 'português' }
+    { code: 'pt', label: 'português' },
+    { code: 'fr', label: 'français' }
   ];
   var STORAGE_KEY = 'coherence-lang';
 
@@ -164,7 +165,7 @@
     window.googleTranslateElementInit = function () {
       new google.translate.TranslateElement({
         pageLanguage: 'en',
-        includedLanguages: 'en,es,pt',
+        includedLanguages: 'en,es,pt,fr',
         autoDisplay: false
       }, 'google_translate_element');
       finishGoogle(true);
