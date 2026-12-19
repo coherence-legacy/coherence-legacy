@@ -1,0 +1,57 @@
+name: Decode Atherton Villa interior images once
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/decode-atherton-villa-interiors-20261219.yml'
+permissions:
+  contents: write
+jobs:
+  decode:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode base64 images, remove b64 files and this workflow
+        run: |
+          python3 << 'PY'
+          import base64, pathlib, sys
+          names = [
+            'Montana_Valparaiso_Wine_Press_Bench.jpg',
+            'Montana_Valparaiso_Niche_Urn_Cookbooks.jpg',
+            'Montana_Valparaiso_Niche_Torso_Sconce.jpg',
+            'Montana_Valparaiso_Arched_Windows_Settee.jpg',
+            'Montana_Valparaiso_Cherub_Mural_Sofa.jpg',
+            'Montana_Valparaiso_Cherub_Column_Sculpture.jpg',
+            'Montana_Valparaiso_Lace_Curtains_Morning_Glory.jpg',
+            'Montana_Valparaiso_Morning_Glory_Mural_Detail.jpg',
+          ]
+          root = pathlib.Path('01-pages/images')
+          for n in names:
+              p = root / (n + '.b64')
+              dest = root / n
+              if not p.exists():
+                  print(f'skip missing {p}')
+                  continue
+              if dest.exists():
+                  raise SystemExit(f'refusing to overwrite existing {dest}')
+              data = base64.b64decode(p.read_text())
+              if data[:3] != b'\xff\xd8\xff':
+                  raise SystemExit(f'not a jpeg after decode: {p}')
+              dest.write_bytes(data)
+              p.unlink()
+              print(f'wrote {dest} {len(data)} bytes')
+          wf = pathlib.Path('.github/workflows/decode-atherton-villa-interiors-20261219.yml')
+          if wf.exists():
+              wf.unlink()
+              print('removed decode workflow')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "Decode Atherton Villa interior images to JPEG"
+          git push
