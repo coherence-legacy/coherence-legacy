@@ -1,0 +1,47 @@
+name: Decode Delta Hunting Cabin cookbook photos once
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/decode-delta-cookbook-20261229.yml'
+permissions:
+  contents: write
+jobs:
+  decode:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode Delta cookbook photos and remove temporary files
+        run: |
+          python3 << 'PY'
+          import base64, hashlib, pathlib
+          root = pathlib.Path('01-pages/images')
+          expected = {
+            'delta-cookbook-01.jpg': 'c7ab09b087e5b1389778266c75eea889e9d2cb4ad8772cb5305ff28ebc35068f',
+            'delta-cookbook-02.jpg': '771f62cc8807df4969713cf49ce6b1a11918abf82c773fb078d851e83f78cacb',
+            'delta-cookbook-03.jpg': 'b71f7f29ba7d0a0d89dc564582651466fcc1869b4c22427a324204d2fb35573d',
+          }
+          for n, digest in expected.items():
+              p = root / (n + '.b64')
+              data = base64.b64decode(p.read_text(), validate=True)
+              if data[:3] != b'\xff\xd8\xff' or hashlib.sha256(data).hexdigest() != digest:
+                  raise SystemExit(f'invalid decoded image: {p}')
+              dest = root / n
+              if dest.exists():
+                  raise SystemExit(f'refusing to overwrite existing image: {dest}')
+              dest.write_bytes(data)
+              p.unlink()
+              print(f'wrote {dest} {len(data)} bytes')
+          wf = pathlib.Path('.github/workflows/decode-delta-cookbook-20261229.yml')
+          wf.unlink()
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Decode Delta Hunting Cabin cookbook photos to JPEG"
+          for attempt in 1 2 3; do
+            if git push; then exit 0; fi
+            git pull --rebase origin main
+          done
+          exit 1
